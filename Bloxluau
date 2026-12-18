@@ -1579,3 +1579,57 @@ do
         end
     })
 end
+
+do
+    local AudioTab = Window:AddTab("Audio", "music")
+    local AudioBox = AudioTab:AddLeftGroupbox("Boombox / Tool Audio")
+
+    local AudioIdInput = ""
+
+    AudioBox:AddInput("AudioIdBox", {
+        Default = "",
+        Numeric = false,
+        Finished = false,
+        Text = "Audio ID",
+        Placeholder = "Paste Audio ID here...",
+        Callback = function(v)
+            AudioIdInput = v
+        end
+    })
+
+    AudioBox:AddButton({
+        Text = "Set Audio",
+        Func = function()
+            local cleanId = tostring(AudioIdInput or ""):match("%d+")
+            if not cleanId or cleanId == "" then
+                Library:Notify("Enter a valid Audio ID!", 2)
+                return
+            end
+
+            local re = game:GetService("ReplicatedStorage"):FindFirstChild("RE")
+            local toolEvent = re and re:FindFirstChild("PlayerToolEvent")
+
+            if toolEvent then
+                toolEvent:FireServer("ToolMusicText", cleanId)
+                Library:Notify("Audio ID set: " .. cleanId, 2)
+            else
+                Library:Notify("PlayerToolEvent not found!", 2)
+            end
+        end
+    })
+
+    AudioBox:AddButton({
+        Text = "Stop / Remove Audio",
+        Func = function()
+            local re = game:GetService("ReplicatedStorage"):FindFirstChild("RE")
+            local toolEvent = re and re:FindFirstChild("PlayerToolEvent")
+
+            if toolEvent then
+                toolEvent:FireServer("ToolMusicText", "")
+                Library:Notify("Audio removed!", 2)
+            else
+                Library:Notify("PlayerToolEvent not found!", 2)
+            end
+        end
+    })
+end
