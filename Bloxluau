@@ -1633,3 +1633,200 @@ do
         end
     })
 end
+
+do
+    local ConfigsTab = Window:AddTab("Configs", "settings")
+    local GeneralBox = ConfigsTab:AddLeftGroupbox("General & Language")
+    local ThemeBox = ConfigsTab:AddRightGroupbox("Appearance & Reset")
+
+    local HubLoadstringUrl = 'loadstring(game:HttpGet("https://raw.githubusercontent.com/SEU_USUARIO/SEU_REPO/main/BloxLuau.lua"))()'
+    local DefaultAccent = Color3.fromRGB(255, 85, 85)
+    local CurrentLang = "English"
+
+    local Translations = {
+        English = {
+            GeneralHeader = "General & Language",
+            ThemeHeader = "Appearance & Reset",
+            LangLabel = "Language",
+            AutoExecLabel = "Auto Execute",
+            KeybindLabel = "Toggle Hub Keybind",
+            AccentLabel = "Hub Accent Color",
+            ResetBtn = "Reset to Default",
+            UnloadBtn = "Unload Hub",
+            AutoExecOn = "Auto Execute enabled!",
+            AutoExecOff = "Auto Execute disabled!",
+            AutoExecUnsupported = "Executor does not support autoexec folder!",
+            ResetDone = "Settings restored to default!",
+            LangChanged = "Language set to English!",
+        },
+        ["Português"] = {
+            GeneralHeader = "Geral e Idioma",
+            ThemeHeader = "Aparência e Resetar",
+            LangLabel = "Idioma",
+            AutoExecLabel = "Auto Executar",
+            KeybindLabel = "Tecla de Abrir/Fechar",
+            AccentLabel = "Cor Principal do Hub",
+            ResetBtn = "Restaurar Padrão",
+            UnloadBtn = "Fechar Hub",
+            AutoExecOn = "Auto Execute ativado!",
+            AutoExecOff = "Auto Execute desativado!",
+            AutoExecUnsupported = "Executor não suporta pasta autoexec!",
+            ResetDone = "Configurações restauradas para o padrão!",
+            LangChanged = "Idioma alterado para Português!",
+        }
+    }
+
+    local function ApplyAccentColor(col)
+        local r, g, b = math.floor(col.R * 255), math.floor(col.G * 255), math.floor(col.B * 255)
+        local outline = Color3.fromRGB(math.max(20, math.floor(r * 0.25)), math.max(20, math.floor(g * 0.25)), math.max(20, math.floor(b * 0.25)))
+        if Library.Scheme then
+            Library.Scheme.AccentColor = col
+            Library.Scheme.OutlineColor = outline
+        else
+            Library.AccentColor = col
+        end
+        Library:UpdateColorsUsingRegistry()
+    end
+
+    local function SetAutoExecute(state)
+        local hasWrite = typeof(writefile) == "function"
+        local hasDel = typeof(delfile) == "function"
+        local hasIsFile = typeof(isfile) == "function"
+        local hasFolder = typeof(isfolder) == "function" and typeof(makefolder) == "function"
+
+        if not hasWrite then
+            Library:Notify(Translations[CurrentLang].AutoExecUnsupported, 3)
+            return
+        end
+
+        local paths = { "autoexec/BloxLuau_AutoExec.lua", "Autoexec/BloxLuau_AutoExec.lua" }
+
+        if state then
+            if hasFolder then
+                pcall(function()
+                    if not isfolder("autoexec") then
+                        makefolder("autoexec")
+                    end
+                end)
+            end
+            local saved = pcall(function()
+                writefile(paths[1], HubLoadstringUrl)
+            end)
+            if saved then
+                Library:Notify(Translations[CurrentLang].AutoExecOn, 3)
+            else
+                Library:Notify(Translations[CurrentLang].AutoExecUnsupported, 3)
+            end
+        else
+            for _, path in ipairs(paths) do
+                pcall(function()
+                    if not hasIsFile or isfile(path) then
+                        if hasDel then
+                            delfile(path)
+                        else
+                            writefile(path, "")
+                        end
+                    end
+                end)
+            end
+            Library:Notify(Translations[CurrentLang].AutoExecOff, 3)
+        end
+    end
+
+    local function ApplyLanguage(lang)
+        CurrentLang = lang
+        local t = Translations[lang] or Translations.English
+        pcall(function()
+            local gui = Library.ScreenGui or (gethui and gethui():FindFirstChild("Obsidian")) or game:GetService("CoreGui"):FindFirstChild("Obsidian")
+            if not gui then return end
+            local map = {
+                ["General & Language"] = t.GeneralHeader,
+                ["Geral e Idioma"] = t.GeneralHeader,
+                ["Appearance & Reset"] = t.ThemeHeader,
+                ["Aparência e Resetar"] = t.ThemeHeader,
+                ["Language"] = t.LangLabel,
+                ["Idioma"] = t.LangLabel,
+                ["Auto Execute"] = t.AutoExecLabel,
+                ["Auto Executar"] = t.AutoExecLabel,
+                ["Toggle Hub Keybind"] = t.KeybindLabel,
+                ["Tecla de Abrir/Fechar"] = t.KeybindLabel,
+                ["Hub Accent Color"] = t.AccentLabel,
+                ["Cor Principal do Hub"] = t.AccentLabel,
+                ["Reset to Default"] = t.ResetBtn,
+                ["Restaurar Padrão"] = t.ResetBtn,
+                ["Unload Hub"] = t.UnloadBtn,
+                ["Fechar Hub"] = t.UnloadBtn,
+            }
+            for _, obj in ipairs(gui:GetDescendants()) do
+                if (obj:IsA("TextLabel") or obj:IsA("TextButton")) and map[obj.Text] then
+                    obj.Text = map[obj.Text]
+                end
+            end
+        end)
+    end
+
+    local LangDropdown = GeneralBox:AddDropdown("HubLanguage", {
+        Values = { "English", "Português" },
+        Default = 1,
+        Multi = false,
+        Text = "Language",
+        Callback = function(v)
+            ApplyLanguage(v)
+            Library:Notify((Translations[v] or Translations.English).LangChanged, 2)
+        end
+    })
+
+    local AutoExecToggle = GeneralBox:AddToggle("HubAutoExecute", {
+        Text = "Auto Execute",
+        Default = false,
+        Callback = function(v)
+            SetAutoExecute(v)
+        end
+    })
+
+    local KeybindLabel = GeneralBox:AddLabel("Toggle Hub Keybind")
+    local MenuKeyPicker = KeybindLabel:AddKeyPicker("BloxLuauToggleKey", {
+        Default = "RightShift",
+        NoUI = true,
+        Text = "Toggle Hub",
+    })
+
+    Library.ToggleKeybind = MenuKeyPicker
+
+    local AccentPicker = ThemeBox:AddLabel("Hub Accent Color"):AddColorPicker("HubAccentColorPicker", {
+        Default = DefaultAccent,
+        Title = "Hub Color",
+        Callback = function(col)
+            ApplyAccentColor(col)
+        end
+    })
+
+    ThemeBox:AddDivider()
+
+    ThemeBox:AddButton({
+        Text = "Reset to Default",
+        Func = function()
+            ApplyAccentColor(DefaultAccent)
+            if AccentPicker and AccentPicker.SetValueRGB then
+                AccentPicker:SetValueRGB(DefaultAccent)
+            end
+            if MenuKeyPicker and MenuKeyPicker.SetValue then
+                MenuKeyPicker:SetValue({ "RightShift", "Toggle" })
+            end
+            if AutoExecToggle and AutoExecToggle.Value then
+                AutoExecToggle:SetValue(false)
+            end
+            if LangDropdown and LangDropdown.SetValue then
+                LangDropdown:SetValue("English")
+            end
+            Library:Notify(Translations[CurrentLang].ResetDone, 3)
+        end
+    })
+
+    ThemeBox:AddButton({
+        Text = "Unload Hub",
+        Func = function()
+            Library:Unload()
+        end
+    })
+end
