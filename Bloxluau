@@ -1432,3 +1432,102 @@ task.spawn(function()
         end
     end
 end)
+
+do
+    local TeleportTab = Window:AddTab("Teleport", "map-pin")
+    local SafeTpBox = TeleportTab:AddLeftGroupbox("Safe Teleport")
+    local MapTpBox = TeleportTab:AddRightGroupbox("Map Locations")
+
+    local SafeMap = {}
+    local SafeDropdown
+
+    local function GetSafeList()
+        local list = {}
+        local newMap = {}
+        local lotsFolder = workspace:FindFirstChild("001_Lots")
+
+        if lotsFolder then
+            for _, house in ipairs(lotsFolder:GetChildren()) do
+                if house.Name:sub(-5) == "House" then
+                    local ownerName = house.Name:sub(1, -6)
+                    local count = 0
+
+                    for _, obj in ipairs(house:GetDescendants()) do
+                        if obj.Name:find("001_Safe") and (obj:IsA("BasePart") or obj:IsA("Model")) then
+                            count += 1
+                            local label = count == 1 and (ownerName .. " - Safe") or (ownerName .. " - Safe #" .. count)
+                            table.insert(list, label)
+                            newMap[label] = obj
+                        end
+                    end
+                end
+            end
+        end
+
+        SafeMap = newMap
+        if #list == 0 then
+            table.insert(list, "No Safes Found")
+        end
+        return list
+    end
+
+    SafeDropdown = SafeTpBox:AddDropdown("SelectHouseSafe", {
+        Values = GetSafeList(),
+        Default = 1,
+        Multi = false,
+        Text = "Select Player Safe",
+    })
+
+    SafeTpBox:AddButton({
+        Text = "Teleport to Safe",
+        Func = function()
+            local selected = SafeDropdown.Value
+            local targetSafe = selected and SafeMap[selected]
+            local char = LocalPlayer.Character
+            local hrp = char and char:FindFirstChild("HumanoidRootPart")
+
+            if targetSafe and targetSafe.Parent and hrp then
+                local targetCFrame = targetSafe:IsA("Model") and targetSafe:GetPivot() or targetSafe.CFrame
+                hrp.AssemblyLinearVelocity = Vector3.zero
+                hrp.CFrame = targetCFrame + Vector3.new(0, 3, 0)
+                Library:Notify("Teleported to " .. selected, 2)
+            else
+                Library:Notify("Safe not found!", 2)
+            end
+        end
+    })
+
+    MapTpBox:AddButton({
+        Text = "Teleport to Lobby",
+        Func = function()
+            local char = LocalPlayer.Character
+            local hrp = char and char:FindFirstChild("HumanoidRootPart")
+            if not hrp then return end
+
+            local fountain = nil
+            for _, obj in ipairs(workspace:GetDescendants()) do
+                if obj.Name:find("001_Fountain") and (obj:IsA("BasePart") or obj:IsA("Model")) then
+                    fountain = obj
+                    break
+                end
+            end
+
+            if fountain then
+                local targetCFrame = fountain:IsA("Model") and fountain:GetPivot() or fountain.CFrame
+                hrp.AssemblyLinearVelocity = Vector3.zero
+                hrp.CFrame = targetCFrame + Vector3.new(0, 5, 0)
+                Library:Notify("Teleported to Lobby!", 2)
+            else
+                Library:Notify("Lobby (001_Fountain) not found!", 2)
+            end
+        end
+    })
+
+    task.spawn(function()
+        while task.wait(0.5) do
+            if SafeDropdown and SafeDropdown.SetValues then
+                SafeDropdown:SetValues(GetSafeList())
+            end
+        end
+    end)
+end
