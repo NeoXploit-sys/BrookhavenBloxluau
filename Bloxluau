@@ -1306,3 +1306,129 @@ task.spawn(function()
         end
     end
 end)
+
+local AvatarTab = Window:AddTab("Avatar", "user-cog")
+local NameEffectBox = AvatarTab:AddLeftGroupbox("RP Name Effects")
+local BioEffectBox = AvatarTab:AddRightGroupbox("RP Bio Effects")
+
+local AvatarSettings = {
+    NameMode = "None",
+    BioMode = "None",
+    Speed = 0.25,
+}
+
+local function SetNameMode(mode, enabled, toggleList)
+    if enabled then
+        AvatarSettings.NameMode = mode
+        for _, name in ipairs(toggleList) do
+            if name ~= mode and Toggles["AvatarName_" .. name] and Toggles["AvatarName_" .. name].Value then
+                Toggles["AvatarName_" .. name]:SetValue(false)
+            end
+        end
+    elseif AvatarSettings.NameMode == mode then
+        AvatarSettings.NameMode = "None"
+    end
+end
+
+local function SetBioMode(mode, enabled, toggleList)
+    if enabled then
+        AvatarSettings.BioMode = mode
+        for _, name in ipairs(toggleList) do
+            if name ~= mode and Toggles["AvatarBio_" .. name] and Toggles["AvatarBio_" .. name].Value then
+                Toggles["AvatarBio_" .. name]:SetValue(false)
+            end
+        end
+    elseif AvatarSettings.BioMode == mode then
+        AvatarSettings.BioMode = "None"
+    end
+end
+
+local NameModes = { "RGB", "BlackRed", "Gold" }
+local BioModes = { "RGB", "BlackRed", "Gold" }
+
+NameEffectBox:AddToggle("AvatarName_RGB", {
+    Text = "Name RGB",
+    Default = false,
+    Callback = function(v) SetNameMode("RGB", v, NameModes) end
+})
+
+NameEffectBox:AddToggle("AvatarName_BlackRed", {
+    Text = "Name Black & Red",
+    Default = false,
+    Callback = function(v) SetNameMode("BlackRed", v, NameModes) end
+})
+
+NameEffectBox:AddToggle("AvatarName_Gold", {
+    Text = "Name Gold & Black",
+    Default = false,
+    Callback = function(v) SetNameMode("Gold", v, NameModes) end
+})
+
+BioEffectBox:AddToggle("AvatarBio_RGB", {
+    Text = "Bio RGB",
+    Default = false,
+    Callback = function(v) SetBioMode("RGB", v, BioModes) end
+})
+
+BioEffectBox:AddToggle("AvatarBio_BlackRed", {
+    Text = "Bio Black & Red",
+    Default = false,
+    Callback = function(v) SetBioMode("BlackRed", v, BioModes) end
+})
+
+BioEffectBox:AddToggle("AvatarBio_Gold", {
+    Text = "Bio Gold & Black",
+    Default = false,
+    Callback = function(v) SetBioMode("Gold", v, BioModes) end
+})
+
+NameEffectBox:AddDivider()
+
+NameEffectBox:AddSlider("AvatarColorSpeed", {
+    Text = "Color Speed (Delay)",
+    Default = 0.25,
+    Min = 0.08,
+    Max = 1,
+    Rounding = 2,
+    Callback = function(v) AvatarSettings.Speed = v end
+})
+
+task.spawn(function()
+    local hue = 0
+    local toggleState = false
+
+    while true do
+        local delayTime = AvatarSettings.Speed or 0.25
+        task.wait(delayTime)
+
+        if AvatarSettings.NameMode ~= "None" or AvatarSettings.BioMode ~= "None" then
+            local re = game:GetService("ReplicatedStorage"):FindFirstChild("RE")
+            local colorEvent = re and re:FindFirstChild("1RPNam1eColo1r")
+
+            if colorEvent then
+                hue = (hue + 0.06) % 1
+                toggleState = not toggleState
+
+                local rgbColor = Color3.fromHSV(hue, 1, 1)
+                local blackRedColor = toggleState and Color3.fromRGB(255, 0, 0) or Color3.fromRGB(0, 0, 0)
+                local goldBlackColor = toggleState and Color3.fromRGB(255, 215, 0) or Color3.fromRGB(0, 0, 0)
+
+                if AvatarSettings.NameMode == "RGB" then
+                    colorEvent:FireServer("PickingRPNameColor", rgbColor)
+                elseif AvatarSettings.NameMode == "BlackRed" then
+                    colorEvent:FireServer("PickingRPNameColor", blackRedColor)
+                elseif AvatarSettings.NameMode == "Gold" then
+                    colorEvent:FireServer("PickingRPNameColor", goldBlackColor)
+                end
+
+                if AvatarSettings.BioMode == "RGB" then
+                    colorEvent:FireServer("PickingRPBioColor", rgbColor)
+                elseif AvatarSettings.BioMode == "BlackRed" then
+                    colorEvent:FireServer("PickingRPBioColor", blackRedColor)
+                elseif AvatarSettings.BioMode == "Gold" then
+                    colorEvent:FireServer("PickingRPBioColor", goldBlackColor)
+                end
+            end
+        end
+    end
+end)
