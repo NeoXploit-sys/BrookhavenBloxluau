@@ -1531,3 +1531,51 @@ do
         end
     end)
 end
+
+do
+    local OtherScriptsTab = Window:AddTab("Other Scripts", "terminal")
+    local AdminBox = OtherScriptsTab:AddLeftGroupbox("Admin & Explorers")
+    local SpyBox = OtherScriptsTab:AddRightGroupbox("Remote Spy")
+
+    local function ExecuteExternal(name, url)
+        Library:Notify("Loading " .. name .. "...", 2)
+        task.spawn(function()
+            local ok = pcall(function()
+                loadstring(game:HttpGet(url))()
+            end)
+            if ok then
+                Library:Notify(name .. " loaded!", 3)
+            else
+                Library:Notify("Failed to load " .. name, 3)
+            end
+        end)
+    end
+
+    AdminBox:AddButton({
+        Text = "Infinite Yield",
+        Func = function()
+            ExecuteExternal("Infinite Yield", "https://raw.githubusercontent.com/EdgeIY/infiniteyield/master/source")
+        end
+    })
+
+    AdminBox:AddButton({
+        Text = "Dex Explorer",
+        Func = function()
+            ExecuteExternal("Dex Explorer", "https://raw.githubusercontent.com/infyiff/backup/main/dex.lua")
+        end
+    })
+
+    SpyBox:AddButton({
+        Text = "Simple Spy (Remote Spy)",
+        Func = function()
+            ExecuteExternal("Simple Spy", "https://raw.githubusercontent.com/exxtremestuffs/SimpleSpySource/master/SimpleSpy.lua")
+        end
+    })
+
+    SpyBox:AddButton({
+        Text = "Cobalt (Remote Spy)",
+        Func = function()
+            ExecuteExternal("Cobalt", "https://github.com/notpoiu/cobalt/releases/latest/download/Cobalt.luau")
+        end
+    })
+end
