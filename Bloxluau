@@ -1,0 +1,1308 @@
+-- ==========================================
+-- BloxLuau Hub | Obsidian UI Library
+-- Made by BloxLuau & BloxLuauREVERSE
+-- ==========================================
+
+local repo = "https://raw.githubusercontent.com/deividcomsono/Obsidian/main/"
+local Library = loadstring(game:HttpGet(repo .. "Library.lua"))()
+
+-- Roblox Services
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local LocalPlayer = Players.LocalPlayer
+local LightRed = Color3.fromRGB(255, 85, 85) -- Light red for bars, toggles & strokes
+local HubLogo = "rbxthumb://type=Asset&id=103390658439478&w=150&h=150"
+
+-- ==========================================
+-- 1. Main Window (Obsidian)
+-- ==========================================
+local Window = Library:CreateWindow({
+    Title = "   BloxLuau", -- Espaços extras afastam o logo para a esquerda
+    Footer = "Made by BloxLuauREVERSE",
+    Icon = HubLogo,
+    NotifySide = "Right",
+    ShowCustomCursor = false,
+})
+
+-- Ajuste extra para empurrar a logo mais para a esquerda no cabeçalho
+task.spawn(function()
+    local gui = Library.ScreenGui or (gethui and gethui():FindFirstChild("Obsidian")) or game:GetService("CoreGui"):FindFirstChild("Obsidian")
+    if gui then
+        for _, obj in ipairs(gui:GetDescendants()) do
+            if obj:IsA("TextLabel") and obj.Text:find("BloxLuau") then
+                local parent = obj.Parent
+                local listLayout = parent and parent:FindFirstChildOfClass("UIListLayout")
+                if listLayout then
+                    listLayout.Padding = UDim.new(0, 14) -- Aumenta o espaço entre o logo e o texto
+                end
+                break
+            end
+        end
+    end
+end)
+
+-- ==========================================
+-- 2. Apply Light Red Theme (Replaces Purple)
+-- ==========================================
+if Library.Scheme then
+    Library.Scheme.AccentColor = LightRed
+    Library.Scheme.OutlineColor = Color3.fromRGB(60, 25, 25)
+else
+    Library.AccentColor = LightRed
+end
+Library:UpdateColorsUsingRegistry()
+
+-- ==========================================
+-- 3. "Main" Tab & Controls
+-- ==========================================
+local MainTab = Window:AddTab("Main", "home")
+local MovementBox = MainTab:AddLeftGroupbox("Movement & Character")
+local ExtraBox = MainTab:AddRightGroupbox("Utilities")
+
+-- State Settings
+local Settings = {
+    WalkSpeedEnabled = false,
+    WalkSpeedValue = 16,
+    JumpPowerEnabled = false,
+    JumpPowerValue = 50,
+    InfJump = false,
+    Noclip = false,
+    FOVValue = 70
+}
+
+-- WalkSpeed
+MovementBox:AddToggle("EnableWalkSpeed", {
+    Text = "Enable WalkSpeed",
+    Default = false,
+    Callback = function(Value)
+        Settings.WalkSpeedEnabled = Value
+        local char = LocalPlayer.Character
+        if not Value and char and char:FindFirstChildOfClass("Humanoid") then
+            char:FindFirstChildOfClass("Humanoid").WalkSpeed = 16
+        end
+    end
+})
+
+MovementBox:AddSlider("WalkSpeedSlider", {
+    Text = "WalkSpeed",
+    Default = 16,
+    Min = 16,
+    Max = 250,
+    Rounding = 0,
+    Callback = function(Value)
+        Settings.WalkSpeedValue = Value
+    end
+})
+
+MovementBox:AddDivider()
+
+-- JumpPower
+MovementBox:AddToggle("EnableJumpPower", {
+    Text = "Enable JumpPower",
+    Default = false,
+    Callback = function(Value)
+        Settings.JumpPowerEnabled = Value
+        local char = LocalPlayer.Character
+        if not Value and char and char:FindFirstChildOfClass("Humanoid") then
+            char:FindFirstChildOfClass("Humanoid").JumpPower = 50
+        end
+    end
+})
+
+MovementBox:AddSlider("JumpPowerSlider", {
+    Text = "JumpPower",
+    Default = 50,
+    Min = 50,
+    Max = 300,
+    Rounding = 0,
+    Callback = function(Value)
+        Settings.JumpPowerValue = Value
+    end
+})
+
+MovementBox:AddDivider()
+
+-- Infinite Jump
+MovementBox:AddToggle("InfJumpToggle", {
+    Text = "Infinite Jump",
+    Default = false,
+    Callback = function(Value)
+        Settings.InfJump = Value
+    end
+})
+
+-- Noclip
+MovementBox:AddToggle("NoclipToggle", {
+    Text = "Noclip",
+    Default = false,
+    Callback = function(Value)
+        Settings.Noclip = Value
+    end
+})
+
+-- ==========================================
+-- 4. Right Groupbox (Utilities)
+-- ==========================================
+ExtraBox:AddSlider("FOVSlider", {
+    Text = "Field of View (FOV)",
+    Default = 70,
+    Min = 70,
+    Max = 120,
+    Rounding = 0,
+    Callback = function(Value)
+        Settings.FOVValue = Value
+        if workspace.CurrentCamera then
+            workspace.CurrentCamera.FieldOfView = Value
+        end
+    end
+})
+
+ExtraBox:AddButton({
+    Text = "Reset Character",
+    Func = function()
+        local char = LocalPlayer.Character
+        if char and char:FindFirstChildOfClass("Humanoid") then
+            char:FindFirstChildOfClass("Humanoid").Health = 0
+        end
+    end
+})
+
+ExtraBox:AddButton({
+    Text = "Anti-AFK",
+    Func = function()
+        local VirtualUser = game:GetService("VirtualUser")
+        LocalPlayer.Idled:Connect(function()
+            VirtualUser:CaptureController()
+            VirtualUser:ClickButton2(Vector2.new())
+        end)
+        Library:Notify("Anti-AFK enabled!", 3)
+    end
+})
+
+-- ==========================================
+-- 5. Execution Loops
+-- ==========================================
+RunService.Stepped:Connect(function()
+    local char = LocalPlayer.Character
+    if not char then return end
+
+    local humanoid = char:FindFirstChildOfClass("Humanoid")
+    if humanoid then
+        if Settings.WalkSpeedEnabled then
+            humanoid.WalkSpeed = Settings.WalkSpeedValue
+        end
+        if Settings.JumpPowerEnabled then
+            humanoid.UseJumpPower = true
+            humanoid.JumpPower = Settings.JumpPowerValue
+        end
+    end
+
+    if Settings.Noclip then
+        for _, part in ipairs(char:GetDescendants()) do
+            if part:IsA("BasePart") and part.CanCollide then
+                part.CanCollide = false
+            end
+        end
+    end
+end)
+
+UserInputService.JumpRequest:Connect(function()
+    if Settings.InfJump then
+        local char = LocalPlayer.Character
+        local humanoid = char and char:FindFirstChildOfClass("Humanoid")
+        if humanoid then
+            humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+        end
+    end
+end)
+
+Library:Notify("BloxLuau loaded! Welcome.", 4)
+
+local ESPTab = Window:AddTab("ESP", "eye")
+local PlayerESPBox = ESPTab:AddLeftGroupbox("Player ESP")
+local WorldESPBox = ESPTab:AddRightGroupbox("World ESP")
+local SpectateBox = ESPTab:AddRightGroupbox("Spectate")
+
+local ESPSettings = {
+    Box = false,
+    Distance = false,
+    Health = false,
+    Skeleton = false,
+    Safes = false,
+    Vehicles = false,
+}
+
+local Camera = workspace.CurrentCamera
+local PlayerDrawings = {}
+local SafeHighlights = {}
+local VehicleHighlights = {}
+local SpectateDropdown
+
+local BonesR15 = {
+    {"Head", "UpperTorso"},
+    {"UpperTorso", "LowerTorso"},
+    {"UpperTorso", "LeftUpperArm"},
+    {"LeftUpperArm", "LeftLowerArm"},
+    {"LeftLowerArm", "LeftHand"},
+    {"UpperTorso", "RightUpperArm"},
+    {"RightUpperArm", "RightLowerArm"},
+    {"RightLowerArm", "RightHand"},
+    {"LowerTorso", "LeftUpperLeg"},
+    {"LeftUpperLeg", "LeftLowerLeg"},
+    {"LeftLowerLeg", "LeftFoot"},
+    {"LowerTorso", "RightUpperLeg"},
+    {"RightUpperLeg", "RightLowerLeg"},
+    {"RightLowerLeg", "RightFoot"},
+}
+
+local BonesR6 = {
+    {"Head", "Torso"},
+    {"Torso", "Left Arm"},
+    {"Torso", "Right Arm"},
+    {"Torso", "Left Leg"},
+    {"Torso", "Right Leg"},
+}
+
+local function CreateDrawing(class, props)
+    local obj = Drawing.new(class)
+    for k, v in pairs(props) do
+        obj[k] = v
+    end
+    return obj
+end
+
+local function RemovePlayerESP(plr)
+    local data = PlayerDrawings[plr]
+    if not data then return end
+    data.Box:Remove()
+    data.BoxOutline:Remove()
+    data.DistText:Remove()
+    data.HealthBar:Remove()
+    data.HealthOutline:Remove()
+    for _, line in ipairs(data.Skeleton) do
+        line:Remove()
+    end
+    PlayerDrawings[plr] = nil
+end
+
+local function GetPlayerESP(plr)
+    if PlayerDrawings[plr] then return PlayerDrawings[plr] end
+    local skeletonLines = {}
+    for i = 1, 15 do
+        skeletonLines[i] = CreateDrawing("Line", {
+            Thickness = 1.5,
+            Color = LightRed,
+            Visible = false,
+        })
+    end
+    PlayerDrawings[plr] = {
+        BoxOutline = CreateDrawing("Square", {
+            Thickness = 3,
+            Color = Color3.new(0, 0, 0),
+            Filled = false,
+            Visible = false,
+        }),
+        Box = CreateDrawing("Square", {
+            Thickness = 1.5,
+            Color = LightRed,
+            Filled = false,
+            Visible = false,
+        }),
+        DistText = CreateDrawing("Text", {
+            Size = 13,
+            Center = true,
+            Outline = true,
+            Color = Color3.new(1, 1, 1),
+            Visible = false,
+        }),
+        HealthOutline = CreateDrawing("Line", {
+            Thickness = 4,
+            Color = Color3.new(0, 0, 0),
+            Visible = false,
+        }),
+        HealthBar = CreateDrawing("Line", {
+            Thickness = 2,
+            Color = Color3.fromRGB(0, 255, 100),
+            Visible = false,
+        }),
+        Skeleton = skeletonLines,
+    }
+    return PlayerDrawings[plr]
+end
+
+Players.PlayerRemoving:Connect(RemovePlayerESP)
+
+PlayerESPBox:AddToggle("ESPBox", {
+    Text = "ESP Box",
+    Default = false,
+    Callback = function(v) ESPSettings.Box = v end
+})
+
+PlayerESPBox:AddToggle("ESPDistance", {
+    Text = "ESP Distance",
+    Default = false,
+    Callback = function(v) ESPSettings.Distance = v end
+})
+
+PlayerESPBox:AddToggle("ESPHealth", {
+    Text = "ESP Health",
+    Default = false,
+    Callback = function(v) ESPSettings.Health = v end
+})
+
+PlayerESPBox:AddToggle("ESPSkeleton", {
+    Text = "ESP Skeleton",
+    Default = false,
+    Callback = function(v) ESPSettings.Skeleton = v end
+})
+
+WorldESPBox:AddToggle("ESPSafes", {
+    Text = "ESP Safes (001_Safe)",
+    Default = false,
+    Callback = function(v)
+        ESPSettings.Safes = v
+        if not v then
+            for obj, hl in pairs(SafeHighlights) do
+                if hl then hl:Destroy() end
+                SafeHighlights[obj] = nil
+            end
+        end
+    end
+})
+
+WorldESPBox:AddToggle("ESPVehicles", {
+    Text = "Vehicle ESP",
+    Default = false,
+    Callback = function(v)
+        ESPSettings.Vehicles = v
+        if not v then
+            for obj, hl in pairs(VehicleHighlights) do
+                if hl then hl:Destroy() end
+                VehicleHighlights[obj] = nil
+            end
+        end
+    end
+})
+
+local function GetPlayerList()
+    local list = {}
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer then
+            table.insert(list, plr.Name)
+        end
+    end
+    return list
+end
+
+SpectateDropdown = SpectateBox:AddDropdown("SpectatePlayer", {
+    Values = GetPlayerList(),
+    Default = 1,
+    Multi = false,
+    Text = "Select Player",
+})
+
+SpectateBox:AddButton({
+    Text = "Spectate",
+    Func = function()
+        local name = SpectateDropdown.Value
+        local target = name and Players:FindFirstChild(name)
+        if target and target.Character and target.Character:FindFirstChildOfClass("Humanoid") then
+            Camera.CameraSubject = target.Character:FindFirstChildOfClass("Humanoid")
+        end
+    end
+})
+
+SpectateBox:AddButton({
+    Text = "Unspectate",
+    Func = function()
+        if LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid") then
+            Camera.CameraSubject = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+        end
+    end
+})
+
+local function ApplyHighlight(target, store, fillColor)
+    if store[target] and store[target].Parent then return end
+    local existing = target:FindFirstChild("BloxLuauWorldESP")
+    if existing then
+        store[target] = existing
+        return
+    end
+    local hl = Instance.new("Highlight")
+    hl.Name = "BloxLuauWorldESP"
+    hl.FillColor = fillColor
+    hl.OutlineColor = Color3.new(1, 1, 1)
+    hl.FillTransparency = 0.5
+    hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    hl.Adornee = target
+    hl.Parent = target
+    store[target] = hl
+end
+
+task.spawn(function()
+    while task.wait(0.5) do
+        if SpectateDropdown and SpectateDropdown.SetValues then
+            SpectateDropdown:SetValues(GetPlayerList())
+        end
+
+        if ESPSettings.Safes then
+            local active = {}
+            for _, obj in ipairs(workspace:GetDescendants()) do
+                if obj.Name:find("001_Safe") and (obj:IsA("Model") or obj:IsA("BasePart")) then
+                    active[obj] = true
+                    ApplyHighlight(obj, SafeHighlights, Color3.fromRGB(255, 215, 0))
+                end
+            end
+            for obj, hl in pairs(SafeHighlights) do
+                if not active[obj] or not obj.Parent then
+                    if hl then hl:Destroy() end
+                    SafeHighlights[obj] = nil
+                end
+            end
+        end
+
+        if ESPSettings.Vehicles then
+            local active = {}
+            local vehiclesFolder = workspace:FindFirstChild("Vehicles")
+            if vehiclesFolder then
+                for _, veh in ipairs(vehiclesFolder:GetChildren()) do
+                    if veh:IsA("Model") or veh:IsA("BasePart") then
+                        active[veh] = true
+                        ApplyHighlight(veh, VehicleHighlights, Color3.fromRGB(0, 170, 255))
+                    end
+                end
+            end
+            for obj, hl in pairs(VehicleHighlights) do
+                if not active[obj] or not obj.Parent then
+                    if hl then hl:Destroy() end
+                    VehicleHighlights[obj] = nil
+                end
+            end
+        end
+    end
+end)
+
+RunService.RenderStepped:Connect(function()
+    local anyPlayerESP = ESPSettings.Box or ESPSettings.Distance or ESPSettings.Health or ESPSettings.Skeleton
+    local myChar = LocalPlayer.Character
+    local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer then
+            local esp = GetPlayerESP(plr)
+            local char = plr.Character
+            local hrp = char and char:FindFirstChild("HumanoidRootPart")
+            local head = char and char:FindFirstChild("Head")
+            local hum = char and char:FindFirstChildOfClass("Humanoid")
+
+            if anyPlayerESP and char and hrp and head and hum and hum.Health > 0 then
+                local rootPos, onScreen = Camera:WorldToViewportPoint(hrp.Position)
+                if onScreen then
+                    local headPos = Camera:WorldToViewportPoint(head.Position + Vector3.new(0, 0.5, 0))
+                    local legPos = Camera:WorldToViewportPoint(hrp.Position - Vector3.new(0, 3, 0))
+                    local height = math.abs(headPos.Y - legPos.Y)
+                    local width = height * 0.55
+                    local x = rootPos.X - width / 2
+                    local y = headPos.Y
+
+                    if ESPSettings.Box then
+                        esp.BoxOutline.Size = Vector2.new(width, height)
+                        esp.BoxOutline.Position = Vector2.new(x, y)
+                        esp.BoxOutline.Visible = true
+                        esp.Box.Size = Vector2.new(width, height)
+                        esp.Box.Position = Vector2.new(x, y)
+                        esp.Box.Visible = true
+                    else
+                        esp.BoxOutline.Visible = false
+                        esp.Box.Visible = false
+                    end
+
+                    if ESPSettings.Distance and myRoot then
+                        local dist = math.floor((myRoot.Position - hrp.Position).Magnitude)
+                        esp.DistText.Text = string.format("%s [%dm]", plr.Name, dist)
+                        esp.DistText.Position = Vector2.new(rootPos.X, y + height + 2)
+                        esp.DistText.Visible = true
+                    else
+                        esp.DistText.Visible = false
+                    end
+
+                    if ESPSettings.Health then
+                        local hpRatio = math.clamp(hum.Health / hum.MaxHealth, 0, 1)
+                        local barX = x - 5
+                        esp.HealthOutline.From = Vector2.new(barX, y + height)
+                        esp.HealthOutline.To = Vector2.new(barX, y)
+                        esp.HealthOutline.Visible = true
+
+                        esp.HealthBar.From = Vector2.new(barX, y + height)
+                        esp.HealthBar.To = Vector2.new(barX, y + height - (height * hpRatio))
+                        esp.HealthBar.Color = Color3.fromRGB(255 * (1 - hpRatio), 255 * hpRatio, 0)
+                        esp.HealthBar.Visible = true
+                    else
+                        esp.HealthOutline.Visible = false
+                        esp.HealthBar.Visible = false
+                    end
+
+                    if ESPSettings.Skeleton then
+                        local bones = hum.RigType == Enum.HumanoidRigType.R15 and BonesR15 or BonesR6
+                        for i, line in ipairs(esp.Skeleton) do
+                            local pair = bones[i]
+                            local p1 = pair and char:FindFirstChild(pair[1])
+                            local p2 = pair and char:FindFirstChild(pair[2])
+                            if p1 and p2 then
+                                local v1, vis1 = Camera:WorldToViewportPoint(p1.Position)
+                                local v2, vis2 = Camera:WorldToViewportPoint(p2.Position)
+                                if vis1 and vis2 then
+                                    line.From = Vector2.new(v1.X, v1.Y)
+                                    line.To = Vector2.new(v2.X, v2.Y)
+                                    line.Visible = true
+                                else
+                                    line.Visible = false
+                                end
+                            else
+                                line.Visible = false
+                            end
+                        end
+                    else
+                        for _, line in ipairs(esp.Skeleton) do
+                            line.Visible = false
+                        end
+                    end
+                else
+                    esp.BoxOutline.Visible = false
+                    esp.Box.Visible = false
+                    esp.DistText.Visible = false
+                    esp.HealthOutline.Visible = false
+                    esp.HealthBar.Visible = false
+                    for _, line in ipairs(esp.Skeleton) do
+                        line.Visible = false
+                    end
+                end
+            else
+                esp.BoxOutline.Visible = false
+                esp.Box.Visible = false
+                esp.DistText.Visible = false
+                esp.HealthOutline.Visible = false
+                esp.HealthBar.Visible = false
+                for _, line in ipairs(esp.Skeleton) do
+                    line.Visible = false
+                end
+            end
+        end
+    end
+end)
+
+task.spawn(function()
+    pcall(function()
+        local re = game:GetService("ReplicatedStorage"):WaitForChild("RE", 5)
+        if not re then return end
+
+        local nameTextEvent = re:FindFirstChild("1RPNam1eTex1t")
+        local nameColorEvent = re:FindFirstChild("1RPNam1eColo1r")
+
+        if nameTextEvent then
+            nameTextEvent:FireServer(
+                "RolePlayName",
+                "\xE3\x80\x8A*\xE2\x98\x85 BLOXLUAU-HUB \xE2\x98\x86*\xE3\x80\x8B"
+            )
+            task.wait(0.2)
+            nameTextEvent:FireServer(
+                "RolePlayBio",
+                "\xE3\x80\x8A*@USER OF BLOX LUAU@*\xE3\x80\x8B"
+            )
+        end
+
+        if nameColorEvent then
+            task.wait(0.2)
+            nameColorEvent:FireServer(
+                "PickingRPNameColor",
+                Color3.new(1, 0, 0.30479049682617188)
+            )
+            task.wait(0.2)
+            nameColorEvent:FireServer(
+                "PickingRPBioColor",
+                Color3.new(0, 0, 0)
+            )
+        end
+    end)
+end)
+
+local AntisTab = Window:AddTab("Antis", "shield")
+local CharAntisBox = AntisTab:AddLeftGroupbox("Character Protections")
+local WorldAntisBox = AntisTab:AddRightGroupbox("World & Exploit Protections")
+
+local AntiSettings = {
+    AntiVoid = false,
+    AntiCollision = false,
+    AntiSit = false,
+    AntiFling = false,
+    AntiRagdoll = false,
+    AntiFallDamage = false,
+    AntiVoidHeight = -150,
+}
+
+local LastSafeCFrame = nil
+
+CharAntisBox:AddToggle("AntiVoidToggle", {
+    Text = "Anti Void",
+    Default = false,
+    Callback = function(v) AntiSettings.AntiVoid = v end
+})
+
+CharAntisBox:AddToggle("AntiCollisionToggle", {
+    Text = "Anti Collision (Other Players)",
+    Default = false,
+    Callback = function(v) AntiSettings.AntiCollision = v end
+})
+
+CharAntisBox:AddToggle("AntiSitToggle", {
+    Text = "Anti Sit",
+    Default = false,
+    Callback = function(v)
+        AntiSettings.AntiSit = v
+        local char = LocalPlayer.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        if hum then
+            hum:SetStateEnabled(Enum.HumanoidStateType.Seated, not v)
+            if v and hum.Sit then
+                hum.Sit = false
+            end
+        end
+    end
+})
+
+CharAntisBox:AddToggle("AntiFlingToggle", {
+    Text = "Anti Fling",
+    Default = false,
+    Callback = function(v) AntiSettings.AntiFling = v end
+})
+
+WorldAntisBox:AddToggle("AntiRagdollToggle", {
+    Text = "Anti Ragdoll / Stun",
+    Default = false,
+    Callback = function(v)
+        AntiSettings.AntiRagdoll = v
+        local char = LocalPlayer.Character
+        local hum = char and char:FindFirstChildOfClass("Humanoid")
+        if hum then
+            hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, not v)
+            hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, not v)
+        end
+    end
+})
+
+WorldAntisBox:AddToggle("AntiFallDamageToggle", {
+    Text = "Anti Fall Damage",
+    Default = false,
+    Callback = function(v) AntiSettings.AntiFallDamage = v end
+})
+
+WorldAntisBox:AddButton({
+    Text = "Anti Void KillParts (Destroy)",
+    Func = function()
+        for _, obj in ipairs(workspace:GetDescendants()) do
+            if obj:IsA("BasePart") and (obj.Name:lower():find("kill") or obj.Name:lower():find("lava") or obj.Name:lower():find("void")) then
+                obj.CanTouch = false
+            end
+        end
+        Library:Notify("Kill parts disabled!", 3)
+    end
+})
+
+RunService.Stepped:Connect(function()
+    local char = LocalPlayer.Character
+    if not char then return end
+    local hrp = char:FindFirstChild("HumanoidRootPart")
+    local hum = char:FindFirstChildOfClass("Humanoid")
+
+    if hrp and hum and hum.Health > 0 then
+        if hrp.Position.Y > AntiSettings.AntiVoidHeight + 25 and hum.FloorMaterial ~= Enum.Material.Air then
+            LastSafeCFrame = hrp.CFrame
+        end
+
+        if AntiSettings.AntiVoid and hrp.Position.Y <= AntiSettings.AntiVoidHeight then
+            hrp.AssemblyLinearVelocity = Vector3.zero
+            hrp.AssemblyAngularVelocity = Vector3.zero
+            if LastSafeCFrame then
+                hrp.CFrame = LastSafeCFrame + Vector3.new(0, 5, 0)
+            else
+                hrp.CFrame = CFrame.new(hrp.Position.X, 50, hrp.Position.Z)
+            end
+        end
+
+        if AntiSettings.AntiFallDamage and hrp.AssemblyLinearVelocity.Y < -85 then
+            hrp.AssemblyLinearVelocity = Vector3.new(hrp.AssemblyLinearVelocity.X, -40, hrp.AssemblyLinearVelocity.Z)
+        end
+    end
+
+    if hum then
+        if AntiSettings.AntiSit then
+            hum:SetStateEnabled(Enum.HumanoidStateType.Seated, false)
+            if hum.Sit then
+                hum.Sit = false
+            end
+        end
+
+        if AntiSettings.AntiRagdoll then
+            hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
+            hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
+            if hum.PlatformStand then
+                hum.PlatformStand = false
+            end
+        end
+    end
+
+    if AntiSettings.AntiCollision or AntiSettings.AntiFling then
+        for _, plr in ipairs(Players:GetPlayers()) do
+            if plr ~= LocalPlayer and plr.Character then
+                for _, part in ipairs(plr.Character:GetDescendants()) do
+                    if part:IsA("BasePart") then
+                        part.CanCollide = false
+                        if AntiSettings.AntiFling then
+                            part.AssemblyLinearVelocity = Vector3.zero
+                            part.AssemblyAngularVelocity = Vector3.zero
+                        end
+                    end
+                end
+            end
+        end
+    end
+
+    if AntiSettings.AntiFling and hrp then
+        if hrp.AssemblyAngularVelocity.Magnitude > 50 then
+            hrp.AssemblyAngularVelocity = Vector3.zero
+        end
+        if hrp.AssemblyLinearVelocity.Magnitude > 180 and not Settings.WalkSpeedEnabled then
+            hrp.AssemblyLinearVelocity = Vector3.zero
+        end
+    end
+end)
+
+
+local TrollTab = Window:AddTab("Troll", "skull")
+local SingleTrollBox = TrollTab:AddLeftGroupbox("Single Target")
+local MassTrollBox = TrollTab:AddRightGroupbox("Mass Actions")
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
+
+local TrollRunning = false
+local TrollStopRequested = false
+local TrollPlayerDropdown
+
+local function GetTrollPlayerList()
+    local list = {}
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer then
+            table.insert(list, plr.Name)
+        end
+    end
+    return list
+end
+
+TrollPlayerDropdown = SingleTrollBox:AddDropdown("TrollTargetPlayer", {
+    Values = GetTrollPlayerList(),
+    Default = 1,
+    Multi = false,
+    Text = "Select Player",
+})
+
+local BringMethodDropdown = SingleTrollBox:AddDropdown("SingleBringMethod", {
+    Values = { "Couch", "Bus" },
+    Default = 1,
+    Multi = false,
+    Text = "Bring Method",
+})
+
+local KillAllMethodDropdown = MassTrollBox:AddDropdown("KillAllMethod", {
+    Values = { "Couch", "Bus" },
+    Default = 1,
+    Multi = false,
+    Text = "Kill All Method",
+})
+
+local BringAllMethodDropdown = MassTrollBox:AddDropdown("BringAllMethod", {
+    Values = { "Couch", "Bus" },
+    Default = 1,
+    Multi = false,
+    Text = "Bring All Method",
+})
+
+local function IsTargetSeatedIn(container, targetHum, seats)
+    if not targetHum or not targetHum.Parent then return false end
+    for _, seat in ipairs(seats) do
+        if seat.Occupant == targetHum then
+            return true
+        end
+        local weld = seat:FindFirstChild("SeatWeld")
+        if weld and weld.Part1 and weld.Part1:IsDescendantOf(targetHum.Parent) then
+            return true
+        end
+    end
+    if targetHum.SeatPart and targetHum.SeatPart:IsDescendantOf(container) then
+        return true
+    end
+    return false
+end
+
+local function ExecuteBusAction(targetPlayer, mode, originCFrame)
+    local targetChar = targetPlayer and targetPlayer.Character
+    local targetHRP = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
+    local targetHum = targetChar and targetChar:FindFirstChildOfClass("Humanoid")
+
+    local myChar = LocalPlayer.Character
+    local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
+    local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
+
+    if not (targetHRP and targetHum and myHRP and myHum and targetHum.Health > 0) then
+        return false
+    end
+
+    local re = ReplicatedStorage:FindFirstChild("RE")
+    local carEvent = re and re:FindFirstChild("1Ca1r")
+    if not carEvent then return false end
+
+    local vehiclesFolder = workspace:FindFirstChild("Vehicles")
+    local expectedCarName = LocalPlayer.Name .. "Car"
+    local busModel = vehiclesFolder and vehiclesFolder:FindFirstChild(expectedCarName)
+
+    if not busModel then
+        carEvent:FireServer("PickingCar", "SchoolBus", nil)
+        local t = 0
+        while t < 8 and not TrollStopRequested do
+            vehiclesFolder = workspace:FindFirstChild("Vehicles")
+            busModel = vehiclesFolder and vehiclesFolder:FindFirstChild(expectedCarName)
+            if busModel then break end
+            task.wait(0.2)
+            t += 0.2
+        end
+    end
+
+    if not busModel or TrollStopRequested then return false end
+    task.wait(0.3)
+
+    local driverSeat = busModel:FindFirstChildWhichIsA("VehicleSeat", true)
+    local allPassengerSeats = {}
+    for _, obj in ipairs(busModel:GetDescendants()) do
+        if obj:IsA("Seat") and not obj:IsA("VehicleSeat") then
+            obj.Disabled = false
+            obj.CanTouch = true
+            table.insert(allPassengerSeats, obj)
+        end
+    end
+
+    local mainSeat = allPassengerSeats[1]
+    if not (driverSeat and mainSeat) then return false end
+
+    local sitTimeout = 0
+    while myHum.SeatPart ~= driverSeat and sitTimeout < 4 and not TrollStopRequested do
+        myHRP.CFrame = driverSeat.CFrame + Vector3.new(0, 1.5, 0)
+        driverSeat:Sit(myHum)
+        task.wait(0.15)
+        sitTimeout += 0.15
+    end
+
+    if myHum.SeatPart ~= driverSeat or TrollStopRequested then return false end
+
+    for _, part in ipairs(busModel:GetDescendants()) do
+        if part:IsA("BasePart") and not part:IsA("Seat") and not part:IsA("VehicleSeat") then
+            part.CanCollide = false
+        end
+    end
+
+    local captureCFrame = targetHRP.CFrame
+    local initialOffset = busModel:GetPivot():ToObjectSpace(mainSeat.CFrame)
+    local firstGoal = captureCFrame * initialOffset:Inverse()
+
+    local cframeVal = Instance.new("CFrameValue")
+    cframeVal.Value = busModel:GetPivot()
+    local tweenConn = cframeVal.Changed:Connect(function(cf)
+        busModel:PivotTo(cf)
+    end)
+    local moveTween = TweenService:Create(cframeVal, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Value = firstGoal})
+    moveTween:Play()
+    moveTween.Completed:Wait()
+    tweenConn:Disconnect()
+    cframeVal:Destroy()
+
+    local startTime = tick()
+    local seatIdx = 1
+
+    while not IsTargetSeatedIn(busModel, targetHum, allPassengerSeats) and (tick() - startTime) < 8 and not TrollStopRequested do
+        if not targetHRP or not targetHRP.Parent or targetHum.Health <= 0 then
+            break
+        end
+
+        if myHum.SeatPart ~= driverSeat then
+            driverSeat:Sit(myHum)
+        end
+
+        local currentSeat = allPassengerSeats[seatIdx]
+        if currentSeat.Occupant ~= nil then
+            seatIdx = (seatIdx % #allPassengerSeats) + 1
+            currentSeat = allPassengerSeats[seatIdx]
+        end
+
+        captureCFrame = targetHRP.CFrame
+        local vel = targetHRP.AssemblyLinearVelocity
+        local targetPos = targetHRP.Position + Vector3.new(vel.X * 0.12, -0.5, vel.Z * 0.12)
+        local targetCFrame = CFrame.new(targetPos) * (targetHRP.CFrame - targetHRP.Position)
+
+        local busPivot = busModel:GetPivot()
+        local seatOffset = busPivot:ToObjectSpace(currentSeat.CFrame)
+        busModel:PivotTo(targetCFrame * seatOffset:Inverse())
+
+        for _, part in ipairs(busModel:GetDescendants()) do
+            if part:IsA("BasePart") then
+                part.AssemblyLinearVelocity = Vector3.zero
+                part.AssemblyAngularVelocity = Vector3.zero
+            end
+        end
+
+        if typeof(firetouchinterest) == "function" then
+            pcall(function()
+                firetouchinterest(targetHRP, currentSeat, 0)
+                task.wait()
+                firetouchinterest(targetHRP, currentSeat, 1)
+            end)
+        end
+
+        task.wait(0.08)
+    end
+
+    if IsTargetSeatedIn(busModel, targetHum, allPassengerSeats) then
+        task.wait(0.15)
+        local dropCFrame = originCFrame or captureCFrame
+
+        if mode == "Kill" then
+            local voidHeight = workspace.FallenPartsDestroyHeight - 15
+            busModel:PivotTo(CFrame.new(captureCFrame.X, voidHeight, captureCFrame.Z))
+            for _, part in ipairs(busModel:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    part.AssemblyLinearVelocity = Vector3.new(0, -350, 0)
+                end
+            end
+        else
+            busModel:PivotTo(dropCFrame * CFrame.new(0, 2, -4))
+            for _, part in ipairs(busModel:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    part.AssemblyLinearVelocity = Vector3.zero
+                    part.AssemblyAngularVelocity = Vector3.zero
+                end
+            end
+            task.wait(0.2)
+        end
+
+        local driverWeld = driverSeat:FindFirstChild("SeatWeld")
+        if driverWeld then
+            driverWeld:Destroy()
+        end
+        myHum.Sit = false
+        myHum.Jump = true
+
+        task.wait(0.1)
+        myHRP.CFrame = dropCFrame + Vector3.new(0, 4, 0)
+        myHRP.AssemblyLinearVelocity = Vector3.zero
+        myHRP.AssemblyAngularVelocity = Vector3.zero
+
+        task.wait(0.35)
+        carEvent:FireServer("DeleteAllVehicles")
+        return true
+    else
+        carEvent:FireServer("DeleteAllVehicles")
+        return false
+    end
+end
+
+local function ExecuteCouchAction(targetPlayer, mode, originCFrame)
+    local targetChar = targetPlayer and targetPlayer.Character
+    local targetHRP = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
+    local targetHum = targetChar and targetChar:FindFirstChildOfClass("Humanoid")
+
+    local myChar = LocalPlayer.Character
+    local myHRP = myChar and myChar:FindFirstChild("HumanoidRootPart")
+    local myHum = myChar and myChar:FindFirstChildOfClass("Humanoid")
+    local backpack = LocalPlayer:FindFirstChild("Backpack")
+
+    if not (targetHRP and targetHum and myHRP and myHum and backpack and targetHum.Health > 0) then
+        return false
+    end
+
+    local couchTool = myChar:FindFirstChild("Couch") or backpack:FindFirstChild("Couch")
+    if not couchTool then
+        local re = ReplicatedStorage:FindFirstChild("RE")
+        local toolEvent = re and re:FindFirstChild("1Too1l")
+        if toolEvent then
+            task.spawn(function()
+                pcall(function()
+                    toolEvent:InvokeServer("PickingTools", "Couch")
+                end)
+            end)
+        end
+
+        local t = 0
+        while t < 6 and not TrollStopRequested do
+            couchTool = myChar:FindFirstChild("Couch") or backpack:FindFirstChild("Couch")
+            if couchTool then break end
+            task.wait(0.15)
+            t += 0.15
+        end
+    end
+
+    if not couchTool or TrollStopRequested then return false end
+
+    if couchTool.Parent == backpack then
+        myHum:EquipTool(couchTool)
+        task.wait(0.25)
+    end
+
+    local allCouchSeats = {}
+    for _, obj in ipairs(couchTool:GetDescendants()) do
+        if obj:IsA("Seat") then
+            obj.Disabled = false
+            obj.CanTouch = true
+            table.insert(allCouchSeats, obj)
+        end
+    end
+
+    local mainSeat = allCouchSeats[1]
+    if not mainSeat then return false end
+
+    for _, part in ipairs(couchTool:GetDescendants()) do
+        if part:IsA("BasePart") and not part:IsA("Seat") then
+            part.CanCollide = false
+        end
+    end
+
+    local captureCFrame = targetHRP.CFrame
+    local seatOffset = myHRP.CFrame:ToObjectSpace(mainSeat.CFrame)
+    local firstGoal = captureCFrame * seatOffset:Inverse()
+
+    local cframeVal = Instance.new("CFrameValue")
+    cframeVal.Value = myHRP.CFrame
+    local tweenConn = cframeVal.Changed:Connect(function(cf)
+        myHRP.CFrame = cf
+        myHRP.AssemblyLinearVelocity = Vector3.zero
+    end)
+    local moveTween = TweenService:Create(cframeVal, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Value = firstGoal})
+    moveTween:Play()
+    moveTween.Completed:Wait()
+    tweenConn:Disconnect()
+    cframeVal:Destroy()
+
+    local startTime = tick()
+    local seatIdx = 1
+
+    while not IsTargetSeatedIn(couchTool, targetHum, allCouchSeats) and (tick() - startTime) < 8 and not TrollStopRequested do
+        if not targetHRP or not targetHRP.Parent or targetHum.Health <= 0 then
+            break
+        end
+
+        if couchTool.Parent ~= myChar then
+            myHum:EquipTool(couchTool)
+        end
+
+        local currentSeat = allCouchSeats[seatIdx]
+        if currentSeat.Occupant ~= nil then
+            seatIdx = (seatIdx % #allCouchSeats) + 1
+            currentSeat = allCouchSeats[seatIdx]
+        end
+
+        captureCFrame = targetHRP.CFrame
+        local vel = targetHRP.AssemblyLinearVelocity
+        local targetPos = targetHRP.Position + Vector3.new(vel.X * 0.12, -0.4, vel.Z * 0.12)
+        local targetCFrame = CFrame.new(targetPos) * (targetHRP.CFrame - targetHRP.Position)
+
+        local currentOffset = myHRP.CFrame:ToObjectSpace(currentSeat.CFrame)
+        myHRP.CFrame = targetCFrame * currentOffset:Inverse()
+        myHRP.AssemblyLinearVelocity = Vector3.zero
+        myHRP.AssemblyAngularVelocity = Vector3.zero
+
+        if typeof(firetouchinterest) == "function" then
+            pcall(function()
+                firetouchinterest(targetHRP, currentSeat, 0)
+                task.wait()
+                firetouchinterest(targetHRP, currentSeat, 1)
+            end)
+        end
+
+        task.wait(0.08)
+    end
+
+    if IsTargetSeatedIn(couchTool, targetHum, allCouchSeats) then
+        task.wait(0.15)
+        local dropCFrame = originCFrame or captureCFrame
+
+        if mode == "Kill" then
+            local voidHeight = workspace.FallenPartsDestroyHeight - 15
+            myHRP.CFrame = CFrame.new(captureCFrame.X, voidHeight, captureCFrame.Z)
+            myHRP.AssemblyLinearVelocity = Vector3.new(0, -350, 0)
+            task.wait(0.25)
+            myHum:UnequipTools()
+            task.wait(0.05)
+            myHRP.CFrame = dropCFrame + Vector3.new(0, 4, 0)
+            myHRP.AssemblyLinearVelocity = Vector3.zero
+            myHRP.AssemblyAngularVelocity = Vector3.zero
+        else
+            myHRP.CFrame = dropCFrame
+            myHRP.AssemblyLinearVelocity = Vector3.zero
+            myHRP.AssemblyAngularVelocity = Vector3.zero
+            task.wait(0.25)
+            myHum:UnequipTools()
+            task.wait(0.05)
+            myHRP.CFrame = dropCFrame + Vector3.new(0, 2, 0)
+            myHRP.AssemblyLinearVelocity = Vector3.zero
+        end
+
+        return true
+    else
+        myHum:UnequipTools()
+        return false
+    end
+end
+
+local function RunTrollTask(fn)
+    if TrollRunning then
+        Library:Notify("Action already running!", 2)
+        return
+    end
+    TrollRunning = true
+    TrollStopRequested = false
+    task.spawn(function()
+        pcall(fn)
+        TrollRunning = false
+        TrollStopRequested = false
+    end)
+end
+
+SingleTrollBox:AddButton({
+    Text = "Kill Bus",
+    Func = function()
+        local name = TrollPlayerDropdown.Value
+        local target = name and Players:FindFirstChild(name)
+        if not target then
+            Library:Notify("Select a valid player!", 2)
+            return
+        end
+        RunTrollTask(function()
+            local myHRP = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+            local origin = myHRP and myHRP.CFrame
+            Library:Notify("Kill Bus: " .. target.Name, 2)
+            local ok = ExecuteBusAction(target, "Kill", origin)
+            Library:Notify(ok and ("Killed " .. target.Name) or ("Failed: " .. target.Name), 2)
+        end)
+    end
+})
+
+SingleTrollBox:AddButton({
+    Text = "Kill Couch",
+    Func = function()
+        local name = TrollPlayerDropdown.Value
+        local target = name and Players:FindFirstChild(name)
+        if not target then
+            Library:Notify("Select a valid player!", 2)
+            return
+        end
+        RunTrollTask(function()
+            local myHRP = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+            local origin = myHRP and myHRP.CFrame
+            Library:Notify("Kill Couch: " .. target.Name, 2)
+            local ok = ExecuteCouchAction(target, "Kill", origin)
+            Library:Notify(ok and ("Killed " .. target.Name) or ("Failed: " .. target.Name), 2)
+        end)
+    end
+})
+
+SingleTrollBox:AddButton({
+    Text = "Bring Player",
+    Func = function()
+        local name = TrollPlayerDropdown.Value
+        local target = name and Players:FindFirstChild(name)
+        if not target then
+            Library:Notify("Select a valid player!", 2)
+            return
+        end
+        local method = BringMethodDropdown.Value or "Couch"
+        RunTrollTask(function()
+            local myHRP = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+            local origin = myHRP and myHRP.CFrame
+            if not origin then return end
+            Library:Notify("Bringing " .. target.Name .. " (" .. method .. ")", 2)
+            local ok
+            if method == "Bus" then
+                ok = ExecuteBusAction(target, "Bring", origin)
+            else
+                ok = ExecuteCouchAction(target, "Bring", origin)
+            end
+            Library:Notify(ok and ("Brought " .. target.Name) or ("Failed: " .. target.Name), 2)
+        end)
+    end
+})
+
+MassTrollBox:AddButton({
+    Text = "Kill All",
+    Func = function()
+        local method = KillAllMethodDropdown.Value or "Couch"
+        RunTrollTask(function()
+            local myHRP = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+            local origin = myHRP and myHRP.CFrame
+            Library:Notify("Kill All started (" .. method .. ")", 3)
+            for _, plr in ipairs(Players:GetPlayers()) do
+                if TrollStopRequested then break end
+                if plr ~= LocalPlayer then
+                    if method == "Bus" then
+                        ExecuteBusAction(plr, "Kill", origin)
+                    else
+                        ExecuteCouchAction(plr, "Kill", origin)
+                    end
+                    task.wait(0.25)
+                end
+            end
+            Library:Notify("Kill All finished!", 3)
+        end)
+    end
+})
+
+MassTrollBox:AddButton({
+    Text = "Bring All",
+    Func = function()
+        local method = BringAllMethodDropdown.Value or "Couch"
+        RunTrollTask(function()
+            local myHRP = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+            local origin = myHRP and myHRP.CFrame
+            if not origin then return end
+            Library:Notify("Bring All started (" .. method .. ")", 3)
+            for _, plr in ipairs(Players:GetPlayers()) do
+                if TrollStopRequested then break end
+                if plr ~= LocalPlayer then
+                    if method == "Bus" then
+                        ExecuteBusAction(plr, "Bring", origin)
+                    else
+                        ExecuteCouchAction(plr, "Bring", origin)
+                    end
+                    task.wait(0.25)
+                end
+            end
+            Library:Notify("Bring All finished!", 3)
+        end)
+    end
+})
+
+MassTrollBox:AddButton({
+    Text = "Stop Troll Action",
+    Func = function()
+        if TrollRunning then
+            TrollStopRequested = true
+            Library:Notify("Stopping current action...", 2)
+        end
+    end
+})
+
+task.spawn(function()
+    while task.wait(0.5) do
+        if TrollPlayerDropdown and TrollPlayerDropdown.SetValues then
+            TrollPlayerDropdown:SetValues(GetTrollPlayerList())
+        end
+    end
+end)
